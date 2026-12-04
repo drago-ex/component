@@ -1,29 +1,24 @@
-{varType string $name}
-{default ?string $icon = null}
-{default ?string $menu = null}
+{* Bootstrap dropdown; block menu with items item and divider. *}
+{parameters
+	string $name,
+	?string $icon = null,
+	?string $align = null,
+}
 
-{do $buttonAttrs = [
-	'class' => 'btn btn-link dropdown-toggle text-decoration-none',
-	'type' => 'button',
-	'data-bs-toggle' => 'dropdown',
-	'aria-expanded' => 'false',
-]}
-
-<div class="dropdown custom-dropdown">
-	<button n:attr="$buttonAttrs">
-		<i n:if="$icon" class="{$icon}"></i>
-		<span>{_$name}</span>
+<div class="dropdown">
+	<button type="button" class="btn btn-secondary dropdown-toggle" aria-expanded="false" data-bs-toggle="dropdown">
+		<i n:if="$icon" class="{$icon}" aria-hidden="true"></i>
+		{$name|translate}
 	</button>
 
-	<ul n:class="'dropdown-menu border-0 shadow-sm', $menu ? 'dropdown-menu-' . $menu">
+	{* menu: align end puts it to the right *}
+	<ul n:class="dropdown-menu, $align ? 'dropdown-menu-' . $align">
 		{block menu}{/block}
 	</ul>
 </div>
 
 {define item, string $name, string $link}
-	<li>
-		<a class="dropdown-item" n:href="$link">{_$name}</a>
-	</li>
+	<li><a n:href="$link" class="dropdown-item">{$name|translate}</a></li>
 {/define}
 
 {define divider}

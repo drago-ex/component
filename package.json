@@ -4,8 +4,9 @@
 	"type": "module",
 	"exports": {
 		".": "./src/assets/index.js",
-		"./bootstrap-component": "./src/assets/bootstrap-component.js",
-		"./bootstrap-dropdown": "./src/assets/bootstrap-dropdown.js"
+		"./modal": "./src/assets/modal.js",
+		"./offcanvas": "./src/assets/offcanvas.js",
+		"./dropdown": "./src/assets/dropdown.js"
 	},
 	"devDependencies": {
 		"bootstrap": "^5.3.3",

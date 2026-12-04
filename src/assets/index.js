@@ -1,2 +1,3 @@
-export { default as BootstrapComponents } from './bootstrap-component.js';
-export { default as BootstrapDropdowns, initBootstrapDropdowns } from './bootstrap-dropdown.js';
+export { default as ModalHandler } from './modal.js';
+export { default as OffcanvasHandler } from './offcanvas.js';
+export { default as DropdownHandler, initDropdowns } from './dropdown.js';

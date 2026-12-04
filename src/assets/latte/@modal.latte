@@ -1,59 +1,54 @@
-{* https://getbootstrap.com/docs/5.3/components/modal/ in the look of the module dialogs of compostrap.
-   options: theme (danger, primary, success, info, warning) draws a colored line at the top of the modal;
-   confirm (bool) makes it a narrow centered confirmation with a large icon in that color and buttons of the same width;
-   icon replaces the icon of a confirmation. *}
-{varType string $modalId}
-{default array $options = []}
-{do $labelId = $modalId . 'Label'}
-{do $modalAttrs = [
-	'class' => 'modal fade',
-	'id' => $modalId,
-	'tabindex' => '-1',
-	'aria-labelledby' => $labelId,
-	'aria-hidden' => 'true',
-	'data-bs-backdrop' => 'static',
-	'data-bs-keyboard' => 'false',
-]}
+{* Bootstrap modal; blocks title, body and footer. *}
+{parameters
+	string $id,
+	?string $theme = null,
+	bool $confirm = false,
+	?string $icon = null,
+}
 
-{do $modalCloseBtnAttrs = [
-	'type' => 'button',
-	'class' => 'btn-close',
-	'data-bs-dismiss' => 'modal',
-]}
+{* close button, in the header or in the corner of a confirm *}
+{define close}
+	<button
+		type="button"
+		class="btn-close"
+		data-bs-dismiss="modal"
+		aria-label="{='Close'|translate}"
+	></button>
+{/define}
 
-{do $icons = [
-	'danger' => 'bi bi-exclamation-triangle',
-	'warning' => 'bi bi-exclamation-circle',
-	'success' => 'bi bi-check-circle',
-	'info' => 'bi bi-info-circle',
-	'primary' => 'bi bi-question-circle',
-]}
-{do $theme = isset($icons[$options['theme'] ?? '']) ? $options['theme'] : null}
-{do $confirm = (bool) ($options['confirm'] ?? false)}
-{do $icon = $options['icon'] ?? $icons[$theme ?? 'primary']}
+{var $labelId = $id . '-label'}
+<div
+	id="{$id}"
+	tabindex="-1"
+	class="modal fade"
+	aria-labelledby="{$labelId}"
+	aria-hidden="true"
+	data-bs-backdrop="static">
 
-<div n:attr="$modalAttrs">
-	<div n:class="modal-dialog, $confirm ? 'modal-dialog-centered modal-confirm', $theme ? 'theme-' . $theme">
+	{* dialog: a confirm is narrow and centered, theme colors it *}
+	<div n:class="'modal-dialog', $confirm ? 'modal-dialog-centered modal-confirm', $theme ? 'theme-' . $theme">
 		<div class="modal-content">
 			<div n:if="$theme" class="modal-status"></div>
-
 			{if $confirm}
-				<button n:attr="$modalCloseBtnAttrs" aria-label="{_'Close'}"></button>
+				{var $icon = $icon ?? [
+					success: 'bi bi-check-circle',
+					danger: 'bi bi-exclamation-triangle',
+					warning: 'bi bi-exclamation-circle',
+					info: 'bi bi-info-circle',
+				][$theme] ?? 'bi bi-question-circle'}
+				{include close}
 				<div class="modal-body">
-					<i class="{$icon} modal-confirm-icon" aria-hidden="true"></i>
+					<i class="{[$icon, modal-confirm-icon]}" aria-hidden="true"></i>
 					<h2 class="modal-title" id="{$labelId}">{block title}{/block}</h2>
 					{block body}{/block}
 				</div>
 			{else}
-				<div class="modal-header">
-					<h1 class="modal-title fs-5" id="{$labelId}">{include title}</h1>
-					<button n:attr="$modalCloseBtnAttrs" aria-label="{_'Close'}"></button>
-				</div>
-				<div class="modal-body">{include body}</div>
+				<div class="modal-header"><h1 class="modal-title fs-5" id="{$labelId}">{include title}</h1>{include close}</div>
+				<div n:ifcontent class="modal-body">{include body}</div>
 			{/if}
-
-			<div class="modal-footer">{block footer}{/block}</div>
-
+			<div n:ifcontent class="modal-footer">
+				{block footer}{/block}
+			</div>
 		</div>
 	</div>
 </div>

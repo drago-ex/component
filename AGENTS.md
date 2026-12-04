@@ -19,8 +19,11 @@ Use this file as package-specific guidance when working in this repository. Keep
 ## Key Parts
 - `Drago\Component\Component` trait: `modalComponent()` and `offCanvasComponent()` send the element id in the payload; the optional argument is the snippet to redraw.
 - `ModalHandle` and `OffcanvasHandle` interfaces: attributes on interface methods are not inherited, so implementations repeat `#[Requires(ajax: true)]`.
-- `src/assets/latte`: modal, offcanvas, dropdown, tabs and dismiss-button widgets (rendered in `tests/Component/TemplatesTest.phpt`); `src/assets/*.js`: Naja extensions.
-- The widgets are written in the classes of compostrap: the modal options `theme` (`modal-status`, a colored line) and `confirm` (`modal-confirm` with an icon), the dismiss button with a `label`. The styles are the module `dialogs` of compostrap; the package ships no CSS (the CSS tooltip `data-tooltip` is the module `tooltip` of compostrap).
+- `src/assets/latte`: the widgets `@modal`, `@offcanvas`, `@dropdown`, `@tabs` and `@dismiss-button`, copied into `app/Presentation/Accessory/Widget` of the project and taken there by their relative path (clickable in PhpStorm; no path function); `tests/Component/TemplatesTest.phpt` renders them by their file names.
+- `src/assets/*.js`: one Naja extension per widget, named after it (`ModalHandler`, `OffcanvasHandler`, `DropdownHandler`), exported by `index.js`. The modal and offcanvas handlers read the payload of the `Component` trait (`modal`/`offcanvas` with the element id, `close`); keep both sides the same.
+- The widgets declare their parameters by `{parameters}` (a passed `null` is the default); a block of the page sees the variables of the page, so nothing is passed through the embed. A condition or a nullable value is written by `n:class`/`n:attr` (the Latte Pro plugin of PhpStorm reports a nullable smart attribute), the rest as smart attributes of Latte 3.1 (`class={[…]}`, `id={$labelId}`); `n:class` takes a list of expressions, not an array in a variable.
+- The widgets are written in the classes of compostrap: the modal `theme` (`modal-status`, a colored line) and `confirm` (`modal-confirm` with an icon), the tabs `btn-group-segmented` with `data-bs-toggle="pill"`. The modal and the offcanvas have `data-bs-backdrop="static"` (a click outside does not close them; the modal closes by Esc). The styles are the theme and the module `dialogs` of compostrap; the package ships no CSS (the CSS tooltip `data-tooltip` is the module `tooltip` of compostrap).
+- Tests run on PHP 8.3 too, where `Tester\DomQuery` has no sibling combinator `+`: an order of elements is read by `children()`.
 
 ## Dependencies
 

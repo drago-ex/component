@@ -1,33 +1,25 @@
-{* https://getbootstrap.com/docs/5.3/components/offcanvas/; the block header stands between the title and the close
-   button, e.g. for the tabs of the panel (a btn-group with role="tablist") *}
-{varType string $offcanvasId}
-{* width of the panel, e.g. 100vw for the whole screen *}
-{default string $size = '61rem'}
-{do $labelId = $offcanvasId . 'Label'}
-{do $offcanvasAttrs = [
-	'class' => 'offcanvas offcanvas-end',
-	'tabindex' => '-1',
-	'id' => $offcanvasId,
-	'aria-labelledby' => $labelId,
-	'style' => '--bs-offcanvas-width: ' . $size,
-]}
+{* Bootstrap offcanvas at the end; blocks title, header (e.g. tabs) and body. *}
+{parameters
+	string $id,
+	string $size = '61rem',
+}
 
-{do $closeBtnAttrs = [
-	'type' => 'button',
-	'class' => 'btn-close text-reset',
-	'data-bs-dismiss' => 'offcanvas',
-]}
+{* offcanvas: size is its width, e.g. 100vw for the whole screen *}
+{var $labelId = $id . '-label'}
+<div
+	id="{$id}"
+	tabindex="-1"
+	style="{['--bs-offcanvas-width' => $size]}"
+	class="offcanvas offcanvas-end"
+	aria-labelledby="{$labelId}"
+	data-bs-backdrop="static">
 
-<div n:attr="$offcanvasAttrs">
-
+	{* header: title, own content (tabs) and close *}
 	<div class="offcanvas-header bg-body-tertiary">
-		<h5 id="{$labelId}" class="mb-0">{block title}{/block}</h5>
-		{block header}{/block}
-		<button n:attr="$closeBtnAttrs" aria-label="{_'Close'}"></button>
+		<h2 class="offcanvas-title h5" id="{$labelId}">{block title}{/block}</h2>{block header}{/block}
+		<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{='Close'|translate}"></button>
 	</div>
-
-	<div class="offcanvas-body">
+	<div n:ifcontent class="offcanvas-body">
 		{block body}{/block}
 	</div>
-
 </div>

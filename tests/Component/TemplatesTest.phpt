@@ -6,12 +6,25 @@
 
 use Latte\Engine;
 use Latte\Loaders\StringLoader;
+use Nette\Bridges\ApplicationLatte\UIExtension;
 use Tester\Assert;
 use Tester\DomQuery;
 
 require __DIR__ . '/../bootstrap.php';
 
 
+/** The control of a presenter for n:href of the dropdown: links are "/<destination>". */
+final class ControlStub
+{
+	/** @param array<mixed> $args */
+	public function link(string $destination, array $args = []): string
+	{
+		return '/' . $destination;
+	}
+}
+
+
+/** Latte with the widgets of the package by their file names and texts as [text]. */
 function createLatte(string $page): Engine
 {
 	$templates = ['page' => $page];
@@ -21,106 +34,143 @@ function createLatte(string $page): Engine
 
 	$latte = new Engine;
 	$latte->setLoader(new StringLoader($templates));
-	$latte->addExtension(new Nette\Bridges\ApplicationLatte\UIExtension(null));
-	$latte->addExtension(new Latte\Essential\TranslatorExtension(fn(string|Stringable $message): string => (string) $message));
+	$latte->setStrictParsing();
+	$latte->addExtension(new UIExtension(null));
+	$latte->addExtension(new Latte\Essential\TranslatorExtension(fn(mixed $message): string => '[' . $message . ']'));
+	$latte->addProvider('uiControl', new ControlStub);
 	return $latte;
 }
 
 
-test('All bundled templates compile', function () {
-	$latte = createLatte('');
-	foreach (glob(__DIR__ . '/../../src/assets/latte/*.latte') as $file) {
-		Assert::noError(fn() => $latte->compile(basename($file)));
-	}
-});
+function render(string $page): DomQuery
+{
+	return DomQuery::fromHtml(createLatte($page)->renderToString('page'));
+}
 
 
-test('The modal renders with its id, label, blocks and the line of its theme', function () {
-	$html = createLatte('{embed "@modal.latte", modalId: "editModal", options: [theme: "danger"]}{block title}Edit{/block}{block body}Body{/block}{/embed}')
-		->renderToString('page');
-
-	$dom = DomQuery::fromHtml($html);
-	Assert::true($dom->has('div#editModal.modal[aria-labelledby=editModalLabel]'));
-	Assert::same('Edit', (string) $dom->find('#editModalLabel')[0]);
-	Assert::true($dom->has('.modal-dialog.theme-danger .modal-status'));
-	Assert::true($dom->has('.modal-header .btn-close'));
-	Assert::same('Body', trim((string) $dom->find('.modal-body')[0]));
-});
-
-
-test('The modal has no theme without a known one', function () {
-	foreach (['', ', options: [theme: "unknown"]'] as $options) {
-		$html = createLatte('{embed "@modal.latte", modalId: "m"' . $options . '}{/embed}')->renderToString('page');
-		$dom = DomQuery::fromHtml($html);
-		Assert::true($dom->has('div.modal-dialog[class="modal-dialog"]'), $options);
-		Assert::false($dom->has('.modal-status'), $options);
-	}
-});
-
-
-test('A confirmation is a centered modal with the icon of its theme', function () {
-	$html = createLatte('{embed "@modal.latte", modalId: "m", options: [theme: "danger", confirm: true]}{block title}Delete?{/block}{block body}Text{/block}{/embed}')
-		->renderToString('page');
-
-	$dom = DomQuery::fromHtml($html);
-	Assert::true($dom->has('.modal-dialog.modal-dialog-centered.modal-confirm.theme-danger'));
-	Assert::true($dom->has('.modal-body i.bi-exclamation-triangle.modal-confirm-icon'));
-	Assert::same('Delete?', (string) $dom->find('h2#mLabel')[0]);
-	Assert::false($dom->has('.modal-header'));
-});
-
-
-test('The offcanvas renders with its id and label', function () {
-	$html = createLatte('{embed "@offcanvas.latte", offcanvasId: "panel"}{block title}Panel{/block}{/embed}')
-		->renderToString('page');
-
-	$dom = DomQuery::fromHtml($html);
-	Assert::true($dom->has('div#panel.offcanvas[aria-labelledby=panelLabel]'));
-	Assert::same('Panel', (string) $dom->find('#panelLabel')[0]);
-	Assert::true($dom->has('div#panel[style="--bs-offcanvas-width: 61rem"]'));
-});
-
-
-test('The block header of the offcanvas stands between its title and the close button', function () {
-	$html = createLatte('{embed "@offcanvas.latte", offcanvasId: "panel"}{block title}Panel{/block}{block header}<div class="tabs"></div>{/block}{/embed}')
-		->renderToString('page');
-
-	// the order of the children, read without the sibling combinator `+` (DomQuery supports it only on PHP 8.4+)
+/**
+ * The classes or ids of the children of the first element found, in their order.
+ * @return list<string>
+ */
+function children(DomQuery $dom, string $selector): array
+{
 	$children = [];
-	foreach (DomQuery::fromHtml($html)->find('.offcanvas-header')[0]->children() as $child) {
+	foreach ($dom->find($selector)[0]->children() as $child) {
 		$children[] = (string) ($child['id'] ?? $child['class']);
 	}
 
-	Assert::same(['panelLabel', 'tabs', 'btn-close text-reset'], $children);
+	return $children;
+}
+
+
+test('All bundled templates compile', function () {
+	foreach (glob(__DIR__ . '/../../src/assets/latte/*.latte') as $file) {
+		Assert::noError(fn() => createLatte('')->compile(basename($file)));
+	}
 });
 
 
-test('The offcanvas takes its width from the size', function () {
-	$html = createLatte('{embed "@offcanvas.latte", offcanvasId: "panel", size: "100vw"}{/embed}')
-		->renderToString('page');
+test('A modal has its id, label, title and body, and no empty footer', function () {
+	$dom = render('{embed "@modal.latte", id: edit}{block title}Edit{/block}<p n:block="body">Body</p>{/embed}');
 
-	Assert::true(DomQuery::fromHtml($html)->has('div#panel[style="--bs-offcanvas-width: 100vw"]'));
+	Assert::true($dom->has('div#edit.modal.fade[aria-labelledby=edit-label][data-bs-backdrop=static] > div[class=modal-dialog]'));
+	Assert::same('Edit', trim((string) $dom->find('h1#edit-label.modal-title')[0]));
+	Assert::true($dom->has('.modal-header .btn-close[data-bs-dismiss=modal][aria-label="[Close]"]'));
+	Assert::same('Body', (string) $dom->find('.modal-body p')[0]);
+	Assert::false($dom->has('.modal-footer'));
+	Assert::false($dom->has('.modal-status'));
 });
 
 
-test('Tabs activate the first tab when none is given', function () {
-	$html = createLatte('{embed "@tabs.latte", tabs: [[id: "one", label: "One", block: "first"], [id: "two", label: "Two", block: "second"]]}{block first}A{/block}{block second}B{/block}{/embed}')
-		->renderToString('page');
+test('A confirmation is centered with the line and the icon of its theme', function () {
+	$dom = render('{embed "@modal.latte", id: del, theme: danger, confirm: true}{block title}Delete?{/block}{block footer}<button>OK</button>{/block}{/embed}');
 
-	$dom = DomQuery::fromHtml($html);
-	Assert::true($dom->has('button#one-tab.nav-link.active[aria-selected=true]'));
-	Assert::true($dom->has('button#two-tab[aria-selected=false]'));
-	Assert::true($dom->has('#one-pane.tab-pane.show.active'));
-	Assert::same('B', trim((string) $dom->find('#two-pane')[0]));
+	Assert::true($dom->has('.modal-dialog.modal-dialog-centered.modal-confirm.theme-danger'));
+	Assert::true($dom->has('.modal-status'));
+	Assert::true($dom->has('.modal-body i.bi-exclamation-triangle.modal-confirm-icon'));
+	Assert::same('Delete?', trim((string) $dom->find('h2#del-label')[0]));
+	Assert::false($dom->has('.modal-header'));
+	Assert::true($dom->has('.modal-footer button'));
+});
+
+
+test('A confirmation with an icon of its own', function () {
+	$dom = render('{embed "@modal.latte", id: m, confirm: true, icon: "bi bi-trash"}{block title}T{/block}{/embed}');
+	Assert::true($dom->has('i.bi-trash.modal-confirm-icon'));
+});
+
+
+test('An offcanvas has its id, width, header and body', function () {
+	$dom = render('{embed "@offcanvas.latte", id: panel, size: "48rem"}{block title}Panel{/block}<div n:block="header" class="tabs">Tabs</div><p n:block="body">Body</p>{/embed}');
+
+	Assert::true($dom->has('div#panel.offcanvas.offcanvas-end[aria-labelledby=panel-label][data-bs-backdrop=static]'));
+	Assert::same('--bs-offcanvas-width: 48rem', (string) $dom->find('#panel')[0]['style']);
+	Assert::same(['panel-label', 'tabs', 'btn-close'], children($dom, '.offcanvas-header'));
+	Assert::same('Body', (string) $dom->find('.offcanvas-body p')[0]);
+});
+
+
+test('An offcanvas has the default width and no empty body', function () {
+	$dom = render('{embed "@offcanvas.latte", id: f}{block title}F{/block}{/embed}');
+
+	Assert::same('--bs-offcanvas-width: 61rem', (string) $dom->find('#f')[0]['style']);
+	Assert::false($dom->has('.offcanvas-body'));
+});
+
+
+test('A dropdown has its button and items', function () {
+	$dom = render('{embed "@dropdown.latte", name: Actions, icon: "bi bi-gear", align: end}
+		{block menu}
+			{include item, name: Edit, link: "edit"}
+			{include divider}
+			{include item, name: Delete, link: "delete!"}
+		{/block}
+	{/embed}');
+
+	Assert::true($dom->has('div.dropdown > button.btn.btn-secondary.dropdown-toggle[data-bs-toggle=dropdown][aria-expanded=false]'));
+	Assert::true($dom->has('button i.bi-gear'));
+	Assert::contains('[Actions]', (string) $dom->find('button')[0]);
+	Assert::true($dom->has('ul.dropdown-menu.dropdown-menu-end a.dropdown-item[href="/edit"]'));
+	Assert::true($dom->has('hr.dropdown-divider'));
+	Assert::same('[Delete]', (string) $dom->find('a[href="/delete!"]')[0]);
+});
+
+
+test('A dropdown without align and icon has only its own classes', function () {
+	$dom = render('{embed "@dropdown.latte", name: Actions}{block menu}{include divider}{/block}{/embed}');
+	Assert::true($dom->has('ul[class=dropdown-menu]'));
+	Assert::false($dom->has('button i'));
+});
+
+
+test('Tabs are a segmented group with a pane per key', function () {
+	$dom = render('{embed "@tabs.latte", id: product, tabs: [form: Product, variants: Variants]}
+		<p n:block="form">Form</p>
+		{block variants}List{/block}
+	{/embed}');
+
+	Assert::true($dom->has('div.btn-group.btn-group-segmented[role=tablist]'));
+	Assert::true($dom->has('button#product-form-tab.btn.active[data-bs-toggle=pill][data-bs-target="#product-form"][aria-selected=true]'));
+	Assert::same('[Variants]', trim((string) $dom->find('#product-variants-tab')[0]));
+	Assert::true($dom->has('div#product-form.tab-pane.fade.show.active[aria-labelledby=product-form-tab] p'));
+	Assert::true($dom->has('div#product-variants.tab-pane:not(.active)'));
+});
+
+
+test('Tabs have their active tab', function () {
+	$dom = render('{embed "@tabs.latte", id: t, tabs: [a: A, b: B], active: b}{block a}a{/block}{block b}b{/block}{/embed}');
+	Assert::true($dom->has('#t-b-tab.active[aria-selected=true]'));
+	Assert::true($dom->has('#t-b.show.active'));
+	Assert::false($dom->has('#t-a.active'));
 });
 
 
 test('The dismiss button closes the given element type, with Close or its label', function () {
-	$html = createLatte('{import "@dismiss-button.latte"}{include buttonDismiss, type: "modal"}')->renderToString('page');
-	$dom = DomQuery::fromHtml($html);
+	$dom = render('{import "@dismiss-button.latte"}{include dismiss-button, type: modal}');
 	Assert::true($dom->has('button.btn.btn-secondary[data-bs-dismiss=modal]'));
-	Assert::same('Close', trim((string) $dom->find('button')[0]));
+	Assert::same('[Close]', trim((string) $dom->find('button')[0]));
 
-	$html = createLatte('{import "@dismiss-button.latte"}{include buttonDismiss, type: "offcanvas", label: "Cancel"}')->renderToString('page');
-	Assert::same('Cancel', trim((string) DomQuery::fromHtml($html)->find('button[data-bs-dismiss=offcanvas]')[0]));
+	$dom = render('{import "@dismiss-button.latte"}{include dismiss-button, type: offcanvas, label: Cancel, class: "btn btn-link"}');
+	Assert::true($dom->has('button.btn.btn-link[data-bs-dismiss=offcanvas]'));
+	Assert::same('[Cancel]', trim((string) $dom->find('button')[0]));
 });

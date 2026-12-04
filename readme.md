@@ -14,7 +14,8 @@ of [compostrap](https://github.com/compostrap/compostrap).
 - Nette Framework
 - Composer
 - Bootstrap
-- [compostrap](https://github.com/compostrap/compostrap) (the styles of the modal)
+- [compostrap](https://github.com/compostrap/compostrap) (the styles of the modal and the tabs)
+- Bootstrap Icons (the icon of a confirmation)
 - Naja
 - Node.js
 
@@ -64,12 +65,11 @@ Attributes on interface methods are not inherited, so repeat `#[Requires(ajax: t
 }
 ```
 
-Use the component templates in Latte. If you need to redraw multiple blocks, add additional snippets inside the embedded template.
-The offcanvas is 61rem wide; pass `size` to change it, e.g. `size: '100vw'` for the whole screen. Its block `header`
-stands between the title and the close button, e.g. for tabs of the panel.
+Use the widgets in Latte by the path to the copied file. If you need to redraw multiple blocks, add additional snippets inside the embedded template.
+
 ```latte
 <a n:href="openOffcanvas!" class="ajax" data-naja-history="off">Open Offcanvas</a>
-{embed 'path/to/@offcanvas.latte', offcanvasId: $offcanvasId}
+{embed 'path/to/@offcanvas.latte', id: $offcanvasId}
 	{block title}Title{/block}
 	{block body}
 		{snippet offcanvas}
@@ -79,7 +79,8 @@ stands between the title and the close button, e.g. for tabs of the panel.
 {/embed}
 
 <a n:href="openModal!" class="ajax" data-naja-history="off">Open Modal</a>
-{embed 'path/to/@modal.latte', modalId: $modalId}
+{embed 'path/to/@modal.latte', id: $modalId}
+	{import 'path/to/@dismiss-button.latte'}
 	{block title}Title{/block}
 	{block body}
 		{snippet modal}
@@ -87,108 +88,69 @@ stands between the title and the close button, e.g. for tabs of the panel.
 		{/snippet}
 	{/block}
 	{block footer}
-		{import 'path/to/@dismiss-button.latte'}
-		{include buttonDismiss, type: 'modal'}
+		{include dismiss-button, type: modal}
 	{/block}
 {/embed}
 ```
 
-The modal takes `options`: `theme` (`danger`, `warning`, `success`, `info`, `primary`) draws a colored line at its top,
-`confirm: true` makes it a narrow centered confirmation with a large icon in that color (`icon` replaces the icon):
+The blocks of the page see the variables of the page. Neither closes by a click outside; the modal closes by Esc.
+
+### Modal
+
+`id` (required), `theme` (`danger`, `warning`, `success`, `info`, …) draws a colored line at its top, `confirm: true`
+makes it a narrow centered confirmation with a large icon in the color of the theme (`icon` replaces the icon). The
+body and the footer are left out when they are empty.
 
 ```latte
-{embed 'path/to/@modal.latte', modalId: $modalId, options: [theme: 'danger', confirm: true]}
+{embed 'path/to/@modal.latte', id: $modalId, theme: danger, confirm: true}
 	{block title}Delete the article?{/block}
 	...
 {/embed}
 ```
 
-The dismiss button says Close; `label` gives it another text, e.g. `{include buttonDismiss, type: 'modal', label: 'Cancel'}`
-in a confirmation.
+### Offcanvas
 
-## Dropdown widget
+`id` (required), `size` (width of the panel, `61rem` by default, e.g. `100vw` for the whole screen). The block
+`header` stands between the title and the close button, e.g. for tabs of the panel.
 
-The dropdown widget is a small Latte wrapper for Bootstrap dropdown menus. It is useful for compact
-navigation actions, language switchers, user menus, or theme controls.
+### Dismiss button
 
-Use the widget in Latte:
+A button that closes a modal, offcanvas, alert or toast: `type` (required), `label` (`Close` by default, e.g.
+`Cancel` in a confirmation), `class` (`btn btn-secondary`). Import it inside the `{embed}` that uses it.
+
 ```latte
-{embed 'path/to/@dropdown.latte', name: 'Menu', icon: 'bi bi-list', menu: 'end'}
+{include dismiss-button, type: modal, label: 'Cancel'}
+```
+
+## Dropdown
+
+```latte
+{embed 'path/to/@dropdown.latte', name: 'Actions', icon: 'bi bi-gear', align: end}
 	{block menu}
-		{include item, name: 'Homepage', link: ':Front:Home:'}
-		{include item, name: 'Administration', link: 'Admin:'}
+		{include item, name: 'Edit', link: 'edit'}
 		{include divider}
-		{include item, name: 'Sign out', link: 'Sign:out'}
+		{include item, name: 'Delete', link: 'delete!'}
 	{/block}
 {/embed}
 ```
 
-Available parameters:
-- `name`: dropdown toggle label (required, translated).
-- `icon`: optional icon class, for example `bi bi-person` of Bootstrap Icons.
-- `menu`: optional Bootstrap menu alignment suffix, for example `end`, `lg-start`, or `lg-end`.
+`name` (required, translated), `icon` (e.g. `bi bi-person` of Bootstrap Icons), `align` of the menu (`end`,
+`lg-start`, …, appended to `dropdown-menu-`). Helper blocks of the menu: `item` (`name` translated, `link`) and
+`divider`; anything else goes into the block `menu` as an `<li>`.
 
-The `menu` value is appended to the Bootstrap `dropdown-menu-*` class, so `menu: 'end'` renders
-`dropdown-menu-end` and `menu: 'lg-start'` renders `dropdown-menu-lg-start`.
+## Tabs
 
-The widget provides helper blocks:
-- `item`: renders a translated dropdown link.
-- `divider`: renders a dropdown divider.
-
-## Tabs widget
-
-The tabs widget renders Bootstrap tabs from a small configuration array and keeps the content blocks in the
-same template. Bootstrap tab JavaScript must be available in the project.
+The keys of `tabs` are the ids of the tabs and the names of the blocks with their panes:
 
 ```latte
-{embed 'path/to/@tabs.latte',
-	tabs: [
-		[
-			id: 'profile',
-			label: 'Profile information',
-			heading: 'Profile information',
-			description: 'Update the name and email address used for your account.',
-			block: 'profileInfo',
-		],
-		[
-			id: 'password',
-			label: 'Change password',
-			heading: 'Change password',
-			description: 'Use a strong password to keep your account secure.',
-			block: 'changePassword',
-		],
-	],
-	active: 'profile',
-	class: 'card',
-	headerClass: 'px-3 pt-3',
-	contentClass: 'p-4'
-}
-	{block profileInfo}
-		{control profile}
-	{/block}
-
-	{block changePassword}
-		{control password}
-	{/block}
+{embed 'path/to/@tabs.latte', id: product, tabs: [form: 'Product', photos: 'Photos']}
+	{block form}…{/block}
+	{block photos}…{/block}
 {/embed}
 ```
 
-Each tab item supports:
-- `id`: unique tab identifier.
-- `label`: translated tab label.
-- `block`: block name rendered as tab content.
-- `class`: optional class for the tab pane.
-- `heading`: optional translated heading above the tab content.
-- `description`: optional translated description below the heading.
-- `headingClass`: optional heading class.
-- `descriptionClass`: optional description class.
-
-Widget parameters:
-- `tabs`: list of tab definitions.
-- `active`: active tab id; when omitted, the first tab is active.
-- `class`: optional wrapper class.
-- `headerClass`: optional class for the tabs header.
-- `contentClass`: optional class for the tab content wrapper.
+`id` (required, prefix of the ids of the tabs and panes), `tabs` (`[key => label]`, the labels are translated),
+`active` (key of the active tab, the first one by default). The tabs are a segmented button group of compostrap.
 
 ## Assets
 
@@ -203,26 +165,28 @@ Add the Composer package as a local npm dependency in `package.json` (Drago Proj
 ```
 Then run `npm install`.
 
-### Modal and offcanvas
+### Naja extensions
 
 ```javascript
-import { BootstrapComponents } from 'drago-component';
+import { ModalHandler, OffcanvasHandler, DropdownHandler } from 'drago-component';
 
-naja.registerExtension(new BootstrapComponents());
+naja.registerExtension(new ModalHandler());
+naja.registerExtension(new OffcanvasHandler());
+naja.registerExtension(new DropdownHandler());
 ```
 
-The look of the modal (the colored line, the confirmation) comes from the module `dialogs` of compostrap (Drago
-Project already imports it in `assets/core/base.scss`):
+`ModalHandler` and `OffcanvasHandler` open the element whose id comes in the payload `modal` or `offcanvas` of the
+`Component` trait and close them on `close`. `DropdownHandler` toggles the dropdowns by its own listener, also in
+snippets, and closes the other open ones: when the bundle has Bootstrap twice (e.g. `bootstrap` and
+`bootstrap/js/dist/dropdown` from another package), each copy has its own data API and one click would open the menu
+and close it at once.
+
+### Styles
+
+The look of the modal (the colored line, the confirmation) comes from the module `dialogs` of compostrap, the tabs
+from its theme (Drago Project already imports both in `assets/core/base.scss`):
 
 ```scss
+@import 'compostrap/src/scss/theme';
 @import 'compostrap/src/scss/dialogs';
-```
-
-### Dropdown widget
-
-Register the dropdown helper in your frontend entry point:
-```javascript
-import { BootstrapDropdowns } from 'drago-component';
-
-naja.registerExtension(new BootstrapDropdowns());
 ```
